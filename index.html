@@ -9,7 +9,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <meta name="theme-color" content="#146b52">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23eef2f0'/%3E%3Ccircle cx='32' cy='32' r='23' fill='%23146b52'/%3E%3Ccircle cx='32' cy='32' r='15' fill='%23a9d8c5'/%3E%3Cpath d='M32 24a5 5 0 0 1 3 9l2 8H27l2-8a5 5 0 0 1 3-9z' fill='%23124536'/%3E%3C/svg%3E">
-<title>だいふく帳</title>
+<title>パスかぎ帳</title>
 <style>
 /* 落ち着いた緑 */
 :root { --bg:#eef2f0; --card:#fff; --ink:#17302a; --sub:#566b64; --line:#cbd6d1; --main:#146b52; --on:#fff; --bad:#b3261e; --warn:#fff1cc; --warnink:#5a4300; color-scheme:light dark; }
@@ -118,7 +118,7 @@ dialog::backdrop { background:rgba(0,0,0,.5); }
 <main>
   <!-- 初めて使うとき -->
   <section id="sStart" class="gate" hidden>
-    <h1 class="center">だいふく帳</h1>
+    <h1 class="center">パスかぎ帳</h1>
     <p class="bubble down">ぼく、番人のカギツムリ。<br>いたずらはするけど、口は堅いよ。</p>
     <div class="snail" aria-hidden="true"><svg><use href="#snailOut"/></svg></div>
     <p class="notice">今は試用版です。本物のパスワードは入れず、架空のデータで試してください。</p>
@@ -147,9 +147,9 @@ dialog::backdrop { background:rgba(0,0,0,.5); }
 
   <!-- ロック中 -->
   <section id="sLock" class="gate" hidden>
-    <h1 id="lockTitle" class="center">だいふく帳</h1>
+    <h1 id="lockTitle" class="center">パスかぎ帳</h1>
     <p id="lockText" class="bubble down"></p>
-    <button id="openFinger"><span class="snail" aria-hidden="true"><svg class="outside"><use href="#snailIn"/></svg><svg class="inside"><use href="#snailOut"/></svg></span>指紋で開く</button>
+    <button id="openFinger"><span class="snail" aria-hidden="true"><svg class="outside"><use href="#snailOut"/></svg><svg class="inside"><use href="#snailOut"/></svg></span>指紋で開く</button>
     <button class="big" id="openPaper">復元キーで開く</button>
     <form id="paperOpenForm" hidden>
       <label>復元キー<input id="paperInput" class="pw" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
@@ -162,7 +162,7 @@ dialog::backdrop { background:rgba(0,0,0,.5); }
 
   <!-- 一覧 -->
   <section id="sApp" hidden>
-    <div class="row between"><h1>だいふく帳</h1><button id="lockButton">ロックする</button></div>
+    <div class="row between"><h1>パスかぎ帳</h1><button id="lockButton">ロックする</button></div>
     <div class="talk"><button id="poke" aria-label="カギツムリに話しかける"><svg aria-hidden="true"><use href="#snailOut"/></svg></button><p class="bubble side" id="count" role="status" style="margin:0"></p></div>
     <div class="row tools">
       <input id="search" type="search" placeholder="サービス名やIDで検索" aria-label="検索" autocomplete="off">
@@ -210,7 +210,8 @@ let editingId = null, lastActive = 0, clearAt = 0, toastTimer;
 
 // ===== カギツムリのせりふ(自由に書き換え・追加できます) =====
 const LINES = {
-  locked: ["開けてほしい?じゃあ、指ちょうだい。", "合言葉は?…うそうそ、指紋でいいよ。", "見たい?どうしよっかなー。"],
+  locked: ["ぼく、番人のカギツムリ。
+いたずらっ子だけど、口は堅いよ。"],
   timeout: ["ほったらかすから、閉めちゃった。"],
   hello: ["こんなにパスワードあるの？もう殻の中に入らないよ", "{n}件あるよ。さて、どれでしょう?"],
   empty: ["空っぽだよ。「追加」で何かちょうだい。"],
@@ -312,7 +313,7 @@ function showLock(speech = "") {
   if (!pending) { try { has = !!(vault = load()); } catch (e) { message = explain(e); } }
   if (!has) return screen("sStart");
   screen("sLock");
-  $("lockTitle").textContent = pending ? "バックアップを読み込む" : "だいふく帳";
+  $("lockTitle").textContent = pending ? "バックアップを読み込む" : "パスかぎ帳";
   $("lockText").textContent = pending
     ? "バックアップを開いてください。" + (localStorage.getItem(STORE) ? "開けたら、この端末の今の内容はバックアップの内容に置き換わります。" : "同じGoogleアカウントの端末なら、指紋で開けることがあります。")
     : speech || line("locked");
