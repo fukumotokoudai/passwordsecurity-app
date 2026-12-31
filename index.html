@@ -7,121 +7,154 @@
 <meta name="referrer" content="no-referrer">
 <!-- 外部への通信は、同期に使うGoogleの窓口だけに絞る設定 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://apis.google.com; connect-src https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://passkagi.firebaseapp.com; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
-<meta name="theme-color" content="#146b52">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23eef2f0'/%3E%3Ccircle cx='32' cy='32' r='23' fill='%23146b52'/%3E%3Ccircle cx='32' cy='32' r='15' fill='%23a9d8c5'/%3E%3Cpath d='M32 24a5 5 0 0 1 3 9l2 8H27l2-8a5 5 0 0 1 3-9z' fill='%23124536'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#12805c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2312805c'/%3E%3Ccircle cx='32' cy='32' r='23' fill='%23bff0da'/%3E%3Cpath d='M32 24a5 5 0 0 1 3 9l2 8H27l2-8a5 5 0 0 1 3-9z' fill='%23124536'/%3E%3C/svg%3E">
 <title>パスかぎ帳</title>
 <style>
-/* 落ち着いた緑 */
-:root { --bg:#eef2f0; --card:#fff; --ink:#17302a; --sub:#566b64; --line:#cbd6d1; --main:#146b52; --on:#fff; --bad:#b3261e; --warn:#fff1cc; --warnink:#5a4300; color-scheme:light dark; }
-@media (prefers-color-scheme: dark) { :root { --bg:#111a17; --card:#1b2723; --ink:#e6efeb; --sub:#a0b3ab; --line:#38483f; --main:#6fd0ae; --on:#0c241b; --bad:#ff9d94; --warn:#463a15; --warnink:#ffe9ab; } }
+/* 色。端末がダークモードなら2行目に切り替わる */
+:root { --bg:#fff; --ink:#0b2a20; --sub:#557064; --soft:#eef4f1; --open:#e3f5ec; --main:#12805c; --on:#fff; --strong:#0b2a20; --onstrong:#fff; --bad:#b3261e; --warn:#fff0cf; --warnink:#5a4300; color-scheme:light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0e1a16; --ink:#eaf6f0; --sub:#9db5ab; --soft:#1b2b25; --open:#17352a; --main:#5be0ae; --on:#0a1411; --strong:#5be0ae; --onstrong:#0a1411; --bad:#ff9d94; --warn:#40351a; --warnink:#ffe9ab; } }
+/* ロック中は、画面全体を緑にする */
+body.closed { --ink:#fff; --sub:#dff5eb; --main:#fff; --on:#063b2a; --soft:#0b6a4b; --bad:#ffe3d9; }
+body.closed { --bg:#12805c; --warn:#0b6a4b; --warnink:#fff; }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
-body { margin:0; min-height:100vh; min-height:100dvh; background:var(--bg); color:var(--ink); font:16px/1.7 "Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif; }
-main { max-width:680px; margin:0 auto; padding:20px 16px 96px; }
-h1 { font-size:26px; line-height:1.4; margin:0; letter-spacing:.04em; }
-h2 { font-size:17px; line-height:1.4; margin:0; overflow-wrap:anywhere; }
+body { margin:0; min-height:100vh; min-height:100dvh; background:var(--bg); color:var(--ink); font:16px/1.7 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif; }
+main { max-width:560px; margin:0 auto; padding:24px 20px 96px; }
+h1 { font-size:26px; line-height:1.3; font-weight:700; margin:0; }
+h2 { font-size:22px; line-height:1.4; font-weight:700; margin:0 0 16px; }
 p { margin:0 0 16px; }
 .sub { color:var(--sub); font-size:14px; }
-label { display:block; font-size:14px; font-weight:600; margin:0 0 16px; }
-input, textarea { display:block; width:100%; margin-top:4px; padding:12px 18px; font:inherit; font-weight:400; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:24px; }
+label { display:block; font-size:13px; color:var(--sub); margin:0 0 14px; }
+input, textarea { display:block; width:100%; margin-top:4px; padding:12px 16px; font:inherit; font-size:16px; color:var(--ink); background:var(--soft); border:0; border-radius:15px; }
 input::placeholder { color:var(--sub); opacity:1; }
-button { font:inherit; font-size:14px; font-weight:600; min-height:44px; padding:8px 16px; border:1px solid var(--line); border-radius:22px; background:var(--card); color:var(--ink); cursor:pointer; white-space:nowrap; transition:transform .15s; }
-button:hover { border-color:var(--main); }
-button:active { transform:scale(1.03,.94); }
+input[type=search]::-webkit-search-cancel-button { display:none; }
+button { font:inherit; font-size:14px; font-weight:600; min-height:44px; padding:8px 16px; border:0; border-radius:14px; background:var(--soft); color:var(--ink); cursor:pointer; transition:transform .12s; }
+button:active { transform:scale(.96); }
 button:disabled { opacity:.5; cursor:default; }
-button.main { background:var(--main); color:var(--on); border-color:var(--main); }
-button.big { width:100%; font-size:16px; min-height:54px; border-radius:27px; margin-bottom:12px; }
+button.main { background:var(--main); color:var(--on); }
+button.strong { background:var(--strong); color:var(--onstrong); }
+button.big { display:block; width:100%; font-size:16px; min-height:56px; border-radius:18px; margin-bottom:10px; }
+button.quiet { background:none; }
 button.danger { color:var(--bad); }
-button.quiet { background:none; border-color:transparent; padding-inline:10px; }
-:focus-visible { outline:3px solid var(--main); outline-offset:3px; }
+:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+.icon { width:22px; height:22px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
 .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
 .between { justify-content:space-between; }
-.gate { max-width:420px; margin:5vh auto 0; }
+.gate { max-width:420px; margin:2vh auto 0; }
 .gate h1 { margin-bottom:12px; }
-.center { text-align:center; }
 .error { color:var(--bad); font-size:14px; font-weight:600; margin:12px 0; }
 .error:empty { display:none; }
-.notice { background:var(--warn); color:var(--warnink); padding:12px 18px; border-radius:22px; font-size:14px; margin:0 0 16px; }
-.code { font:600 20px/1.9 ui-monospace,Menlo,monospace; background:var(--card); border:1px solid var(--line); border-radius:24px; padding:16px; text-align:center; word-spacing:8px; margin:0 0 16px; }
+.notice { background:var(--warn); color:var(--warnink); padding:14px 18px; border-radius:18px; font-size:14px; margin:0 0 16px; }
+.code { font:600 20px/1.9 ui-monospace,Menlo,monospace; background:var(--soft); border-radius:18px; padding:16px; text-align:center; word-spacing:8px; margin:0 0 16px; }
 
 /* 番人のカギツムリ */
-.snail { position:relative; display:block; width:240px; height:180px; margin:0 auto; }
-.snail svg { position:absolute; inset:0; width:100%; height:100%; transition:opacity .2s; }
+.closed .gate h1 { font-size:44px; line-height:1.2; white-space:pre-line; }
+.closed .gate h1.small { font-size:28px; }
+.say { font-size:17px; font-weight:600; line-height:1.6; margin:0; text-wrap:balance; word-break:auto-phrase; }
+.snail { position:relative; display:block; width:100%; max-width:300px; aspect-ratio:200/152; margin:16px auto 20px; }
+.snail svg { position:absolute; inset:0; width:100%; height:100%; }
 .snail .inside { opacity:0; }
 .opened .snail .inside { opacity:1; }
 .opened .snail .outside { opacity:0; }
-#openFinger { display:block; width:100%; background:none; border:0; border-radius:40px; padding:0 0 12px; margin-bottom:20px; font-size:18px; }
+#openFinger { display:block; width:100%; background:none; padding:0; border-radius:24px; margin-bottom:10px; font-size:16px; }
 #openFinger:active { transform:none; }
-#openFinger .snail { transform-origin:50% 90%; transition:transform .18s; }
+#openFinger .snail { transform-origin:50% 95%; transition:transform .18s; }
 #openFinger:active .snail { transform:scale(1.04,.94); }
 #openFinger:disabled { opacity:1; }
 #openFinger:disabled .snail { animation:wiggle .9s ease-in-out infinite; }
 .opened #openFinger .snail { animation:none; }
+.pill { display:flex; align-items:center; justify-content:center; gap:8px; min-height:58px; border-radius:18px; background:var(--main); color:var(--on); }
 @keyframes wiggle { 25% { transform:rotate(-3deg); } 75% { transform:rotate(3deg); } }
+#fingerSkip[hidden] + p { display:none; }
 
-/* 吹き出し */
-.bubble { position:relative; background:var(--card); border:1px solid var(--line); border-radius:22px; padding:10px 18px; font-size:15px; line-height:1.6; text-wrap:balance; word-break:auto-phrase; }
-.bubble::after { content:""; position:absolute; width:13px; height:13px; background:var(--card); border:solid var(--line); border-width:0 1px 1px 0; }
-.bubble.down { width:fit-content; margin:0 auto 18px; text-align:center; }
-.bubble.down::after { left:calc(50% - 7px); bottom:-7.5px; transform:rotate(45deg); }
-.bubble.side::after { left:-7.5px; top:calc(50% - 7px); transform:rotate(135deg); }
-.sync { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:24px; padding:14px 18px; border:1px solid var(--line); border-radius:24px; }
-.sync p { margin:0; flex:1 1 180px; overflow-wrap:anywhere; }
-.talk { display:flex; align-items:center; gap:14px; margin-top:14px; }
-.talk svg { width:84px; height:63px; display:block; }
-#poke { flex:none; min-height:0; padding:0; border:0; background:none; border-radius:16px; }
-
-/* 一覧 */
-.tools { margin:18px 0 12px; }
-.tools input { flex:1 1 200px; width:auto; margin:0; }
-.item { background:var(--card); border-radius:28px; padding:16px; margin-bottom:12px; }
-.head { display:flex; align-items:center; gap:12px; }
-.who { flex:1; min-width:0; }
-.bun { flex:none; display:grid; place-items:center; width:46px; height:46px; border-radius:50%; font-size:18px; font-weight:700; color:#17302a; }
-.bun.f0 { background:#c5e0d3; } .bun.f1 { background:#e7e0bd; } .bun.f2 { background:#cddbe8; } .bun.f3 { background:#ecd5c9; } .bun.f4 { background:#d9dcd3; }
-.user { overflow-wrap:anywhere; font-size:14px; color:var(--sub); }
-.acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:14px; }
-.acts button { padding-inline:13px; }
-.value { overflow-wrap:anywhere; margin:12px 0 0; padding:10px 16px; border-radius:20px; background:var(--bg); }
+/* 一覧(スマホ) */
+.side { display:grid; grid-template-columns:1fr auto; align-items:center; margin-bottom:14px; }
+#lockButton { background:none; padding:8px; margin-right:-8px; }
+#lockButton span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+.talk { grid-column:1/-1; display:flex; align-items:center; gap:12px; margin-top:6px; min-height:76px; }
+.talk .say { font-size:15px; }
+#poke { flex:none; min-height:0; padding:0; background:none; border-radius:16px; }
+#poke svg { display:block; width:96px; height:73px; }
+.tools { flex-wrap:nowrap; margin:0 0 12px; }
+.find { position:relative; flex:1; min-width:0; }
+.find .icon { position:absolute; left:15px; top:13px; color:var(--sub); pointer-events:none; }
+.find input { margin:0; height:48px; padding-left:46px; }
+#addButton { display:flex; align-items:center; justify-content:center; width:48px; height:48px; padding:0; border-radius:15px; }
+#addButton span { display:none; }
+.item { margin:0 -8px 2px; padding:0 8px; border-radius:20px; }
+.item.open { background:var(--open); padding:0 12px 12px; margin-block:4px; }
+.head { display:flex; align-items:center; gap:8px; }
+.who { flex:1; min-width:0; display:flex; align-items:center; gap:12px; padding:9px 0; background:none; border-radius:16px; text-align:left; font-weight:400; }
+.who:active { transform:none; }
+.bun { flex:none; display:grid; place-items:center; width:44px; height:44px; border-radius:14px; font-size:17px; font-weight:700; color:#0b2a20; }
+.bun.f0 { background:#bff0da; } .bun.f1 { background:#ffe3ae; } .bun.f2 { background:#d6e6f5; } .bun.f3 { background:#ffd0ba; } .bun.f4 { background:#e3dcf3; }
+.name { min-width:0; }
+.name b, .name small { display:block; overflow-wrap:anywhere; line-height:1.4; }
+.name b { font-size:16px; font-weight:600; }
+.name small { font-size:13px; color:var(--sub); }
+.quick { flex:none; display:grid; place-items:center; width:44px; height:44px; padding:0; }
+.item.open .quick { background:none; }
+.more .acts { display:flex; flex-wrap:wrap; gap:8px; }
+.more .acts button { flex:1; }
+.more .acts .strong { flex:1 1 100%; min-height:48px; }
+.more .acts button:not(.strong) { background:var(--bg); padding-inline:4px; }
+.value { overflow-wrap:anywhere; margin:0 0 10px; padding:10px 16px; border-radius:14px; background:var(--bg); }
 .pw { font-family:ui-monospace,Menlo,monospace; }
 .note { white-space:pre-wrap; overflow-wrap:anywhere; margin:12px 4px 0; font-size:14px; color:var(--sub); }
-dialog { width:min(480px,calc(100vw - 24px)); border:0; border-radius:32px; background:var(--card); color:var(--ink); padding:24px 20px; }
-dialog input, dialog textarea { background:var(--bg); }
-dialog::backdrop { background:rgba(0,0,0,.5); }
-#toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100vw - 24px); filter:drop-shadow(0 3px 10px rgba(0,0,0,.25)); }
-#toast svg { width:72px; height:54px; flex:none; }
-@media (prefers-reduced-motion: reduce) { *, .snail svg { animation:none !important; transition:none !important; } }
+.sync { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:28px; padding:14px 16px; background:var(--soft); border-radius:20px; }
+.sync p { margin:0; flex:1 1 180px; overflow-wrap:anywhere; }
+.sync button { background:var(--bg); }
+.sync button.quiet { background:none; }
+.notice button { background:var(--bg); color:var(--ink); }
+
+/* 一覧(パソコン) */
+@media (min-width:800px) {
+  .app main { max-width:none; padding:0; }
+  .app #sApp { display:grid; grid-template-columns:300px minmax(0,1fr); }
+  #sApp .side { --ink:#fff; --soft:#0b6a4b; position:sticky; top:0; height:100vh; margin:0; padding:36px 28px 28px; background:#12805c; color:#fff; display:flex; flex-direction:column; align-items:stretch; }
+  .side h1 { font-size:30px; }
+  .talk { flex-direction:column; align-items:flex-start; margin-top:28px; }
+  .talk .say { font-size:17px; }
+  #poke svg { width:236px; height:179px; }
+  #lockButton { order:3; margin:auto 0 0 -8px; display:flex; align-items:center; gap:8px; align-self:flex-start; }
+  #lockButton span { position:static; width:auto; height:auto; clip-path:none; }
+  .body { width:100%; max-width:760px; margin:0 auto; padding:32px 36px 96px; }
+  #addButton { width:auto; padding:0 20px; }
+  #addButton span { display:inline; } #addButton .icon { display:none; }
+  .more .acts { flex-wrap:nowrap; } .more .acts .strong { flex:1; min-height:44px; } .more .acts button:not(.strong) { flex:none; padding-inline:18px; }
+}
+dialog { width:min(460px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); border:0; border-radius:26px; background:var(--bg); color:var(--ink); padding:24px 20px 14px; }
+dialog::backdrop { background:rgba(4,20,14,.55); }
+#generate { background:none; color:var(--main); padding:4px 0; margin:-8px 0 8px; }
+.actions { display:flex; gap:8px; } .actions .main { flex:1; }
+.erase { display:block; margin:8px auto 0; }
+#toast { position:fixed; left:50%; bottom:20px; transform:translateX(-50%); display:flex; align-items:center; gap:10px; width:max-content; max-width:calc(100vw - 24px); padding:8px 20px 8px 10px; border-radius:20px; background:#0b2a20; color:#fff; font-size:14px; font-weight:600; line-height:1.5; }
+@media (prefers-color-scheme: dark) { #toast { background:#24483a; } }
+#toast svg { width:64px; height:49px; flex:none; }
+@media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
 </style>
 </head>
 <body>
-<!-- 番人のカギツムリ(金庫のダイヤルを背負ったカタツムリ) -->
+<!-- 番人のカギツムリ(金庫の殻を背負ったカタツムリ)と、ボタンの絵 -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="snailIn" viewBox="20 0 240 180">
-    <path d="M62 160c0-17 12-26 32-26h92c20 0 32 9 32 26z" fill="#eec98a"/>
-    <circle cx="140" cy="86" r="66" fill="#146b52"/><path d="M190.0 86.0L196.0 86.0M183.3 111.0L188.5 114.0M165.0 129.3L168.0 134.5M140.0 136.0L140.0 142.0M115.0 129.3L112.0 134.5M96.7 111.0L91.5 114.0M90.0 86.0L84.0 86.0M96.7 61.0L91.5 58.0M115.0 42.7L112.0 37.5M140.0 36.0L140.0 30.0M165.0 42.7L168.0 37.5M183.3 61.0L188.5 58.0" stroke="#a9d8c5" stroke-width="4" stroke-linecap="round"/><circle cx="140" cy="86" r="42" fill="#a9d8c5"/>
-    <g fill="none" stroke="#124536" stroke-width="4.5" stroke-linecap="round">
-      <path d="M116 84c1-14 11-23 24-23s23 9 24 23c0 7 0 12-1 17"/>
-      <path d="M118 99c1-4 2-8 2-12M127 108c2-7 3-13 3-20 0-7 4-12 10-12s10 5 10 12c0 9-1 17-4 25"/>
-      <path d="M140 88c0 10-1 18-4 26"/>
-    </g>
-    <path d="M72 149q6 5 12 0M80 156q9 3 15-3" fill="none" stroke="#3b2a12" stroke-width="3" stroke-linecap="round"/><circle cx="99" cy="146" r="7" fill="#fff"/><circle cx="101" cy="147" r="3.5" fill="#3b2a12"/>
-  </symbol>
-  <symbol id="snailOut" viewBox="0 0 240 180">
-    <path d="M44 74L34 40M66 72l8-34" stroke="#eec98a" stroke-width="9" stroke-linecap="round"/>
-    <path d="M28 92c0-17 11-26 26-26s28 10 28 28v26c0 9 5 14 14 14h86c22 0 36 10 48 26H62c-24 0-34-16-34-40z" fill="#eec98a"/>
-    <circle cx="140" cy="86" r="66" fill="#146b52"/><path d="M190.0 86.0L196.0 86.0M183.3 111.0L188.5 114.0M165.0 129.3L168.0 134.5M140.0 136.0L140.0 142.0M115.0 129.3L112.0 134.5M96.7 111.0L91.5 114.0M90.0 86.0L84.0 86.0M96.7 61.0L91.5 58.0M115.0 42.7L112.0 37.5M140.0 36.0L140.0 30.0M165.0 42.7L168.0 37.5M183.3 61.0L188.5 58.0" stroke="#a9d8c5" stroke-width="4" stroke-linecap="round"/><circle cx="140" cy="86" r="42" fill="#a9d8c5"/>
-    <path d="M140 66a11 11 0 0 1 7 20l5 20h-24l5-20a11 11 0 0 1 7-20z" fill="#124536"/>
-    <circle cx="33" cy="34" r="13" fill="#eec98a"/><path d="M25 37q8-9 16 0" fill="none" stroke="#3b2a12" stroke-width="4" stroke-linecap="round"/><circle cx="75" cy="32" r="12" fill="#fff" stroke="#eec98a" stroke-width="4"/>
-    <circle cx="79" cy="34" r="5.5" fill="#3b2a12"/><path d="M64 15q10-8 22 1" fill="none" stroke="#3b2a12" stroke-width="4" stroke-linecap="round"/>
-    <path d="M50 99c0 14 14 14 14-2z" fill="#e0705f"/><path d="M40 95q14 9 28-5" fill="none" stroke="#3b2a12" stroke-width="4" stroke-linecap="round"/>
-    <circle cx="37" cy="91" r="4" fill="#e59a6a"/><circle cx="70" cy="91" r="4" fill="#e59a6a"/>
-  </symbol>
+  <symbol id="snailOut" viewBox="0 0 200 152"><rect x="48" y="113" width="140" height="26" rx="13" fill="#ffd98f"/><circle cx="134" cy="76" r="47" fill="#bff0da"/><circle cx="138" cy="69" r="10" fill="#0b5a40"/><path d="M138 72v21" stroke="#0b5a40" stroke-width="10" stroke-linecap="round"/><path d="M50 68L44 42M74 68L81 41" stroke="#ffd98f" stroke-width="12" stroke-linecap="round"/><rect x="31" y="54" width="63" height="85" rx="31" fill="#ffd98f"/><circle cx="43" cy="36" r="15" fill="#fff" stroke="#ffd98f" stroke-width="3.5"/><circle cx="82" cy="34" r="15" fill="#fff" stroke="#ffd98f" stroke-width="3.5"/><circle cx="46" cy="38" r="8.5" fill="#063b2a"/><circle cx="80" cy="36" r="8.5" fill="#063b2a"/><circle cx="49" cy="34" r="3" fill="#fff"/><circle cx="83" cy="32" r="3" fill="#fff"/><circle cx="42" cy="93" r="6" fill="#ffb08a"/><circle cx="83" cy="93" r="6" fill="#ffb08a"/><path d="M56 94h13v5a6.5 6.5 0 0 1-13 0z" fill="#f2603c"/><path d="M52 90q10.5 8 21 0" fill="none" stroke="#063b2a" stroke-width="4" stroke-linecap="round"/></symbol>
+  <symbol id="snailHappy" viewBox="0 0 200 152"><rect x="48" y="113" width="140" height="26" rx="13" fill="#ffd98f"/><circle cx="134" cy="76" r="47" fill="#bff0da"/><circle cx="138" cy="69" r="10" fill="#0b5a40"/><path d="M138 72v21" stroke="#0b5a40" stroke-width="10" stroke-linecap="round"/><path d="M50 68L44 42M74 68L81 41" stroke="#ffd98f" stroke-width="12" stroke-linecap="round"/><rect x="31" y="54" width="63" height="85" rx="31" fill="#ffd98f"/><circle cx="43" cy="36" r="16" fill="#ffd98f"/><circle cx="82" cy="34" r="16" fill="#ffd98f"/><path d="M34 39q9-11 18 0M73 37q9-11 18 0" fill="none" stroke="#063b2a" stroke-width="5" stroke-linecap="round"/><circle cx="42" cy="93" r="6" fill="#ffb08a"/><circle cx="83" cy="93" r="6" fill="#ffb08a"/><path d="M56 94h13v5a6.5 6.5 0 0 1-13 0z" fill="#f2603c"/><path d="M52 90q10.5 8 21 0" fill="none" stroke="#063b2a" stroke-width="4" stroke-linecap="round"/></symbol>
+  <symbol id="snailIn" viewBox="0 0 200 152"><rect x="86" y="121" width="96" height="18" rx="9" fill="#ffd98f"/><circle cx="134" cy="76" r="47" fill="#bff0da"/><circle cx="138" cy="69" r="10" fill="#0b5a40"/><path d="M138 72v21" stroke="#0b5a40" stroke-width="10" stroke-linecap="round"/></symbol>
+  <symbol id="iCopy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="3"/><path d="M5.5 15A1.5 1.5 0 0 1 4 13.5V7a3 3 0 0 1 3-3h6.5A1.5 1.5 0 0 1 15 5.5"/></symbol>
+  <symbol id="iUp" viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></symbol>
+  <symbol id="iDown" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="iPlus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="iFind" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="iLock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="iFinger" viewBox="0 0 24 24"><path d="M5 11a7 7 0 0 1 14 0c0 3-.3 5-1 7M8.5 19c.7-2 1-5 1-8a2.5 2.5 0 0 1 5 0c0 3.5-.5 6.5-1.5 9M5.5 16c.4-1.5.5-3 .5-5"/></symbol>
 </svg>
 <main>
   <!-- 初めて使うとき -->
   <section id="sStart" class="gate" hidden>
-    <h1 class="center">パスかぎ帳</h1>
-    <p class="bubble down">ぼく、番人のカギツムリ。<br>いたずらはするけど、口は堅いよ。</p>
+    <h1>パス
+かぎ帳</h1>
+    <p class="say">ぼく、番人のカギツムリ。<br>いたずらはするけど、口は堅いよ。</p>
     <div class="snail" aria-hidden="true"><svg><use href="#snailOut"/></svg></div>
     <p class="notice">今は試用版です。本物のパスワードは入れず、架空のデータで試してください。</p>
     <button class="main big" id="startNew">新しく始める</button>
@@ -135,25 +168,28 @@ dialog::backdrop { background:rgba(0,0,0,.5); }
     <p>この端末で、指紋で開けるようにします。指紋の確認は2回出ることがあります。保存先を聞かれたら、Googleパスワードマネージャーを選んでください。</p>
     <button class="main big" id="fingerAdd">指紋を登録</button>
     <button class="big" id="fingerSkip" hidden>今はしない</button>
+    <p class="sub">この端末でもう指紋を使えているなら、登録し直さなくて大丈夫です。「今はしない」を押してください。</p>
   </section>
 
   <!-- 復元キーの控え -->
   <section id="sPaper" class="gate" hidden>
-    <h1>復元キーを紙に書く</h1>
+    <h1 id="paperTitle">復元キーを紙に書く</h1>
+    <p class="notice" id="paperNote" hidden>まだ切り替わっていません。最後の4文字を確かめるまでは、今までの復元キーが使えます。</p>
     <p>指紋で開けなくなったときや、別の端末で使うときに必要です。表示されるのは今だけです。なくすと中身を取り出せなくなることがあります。</p>
     <p class="code" id="paperKey"></p>
     <form id="paperForm">
       <label>書けたら、最後の4文字を紙から写してください<input id="paperCheck" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="4" required></label>
       <button class="main big">控えました</button>
     </form>
+    <button class="quiet big" id="paperCancel" hidden>作り直すのをやめる</button>
   </section>
 
   <!-- ロック中 -->
   <section id="sLock" class="gate" hidden>
-    <h1 id="lockTitle" class="center">パスかぎ帳</h1>
-    <p id="lockText" class="bubble down"></p>
-    <button id="openFinger"><span class="snail" aria-hidden="true"><svg class="outside"><use href="#snailOut"/></svg><svg class="inside"><use href="#snailOut"/></svg></span>指紋で開く</button>
-    <button class="big" id="openPaper">復元キーで開く</button>
+    <h1 id="lockTitle"></h1>
+    <p id="lockText" class="say"></p>
+    <button id="openFinger"><span class="snail" aria-hidden="true"><svg class="outside"><use href="#snailOut"/></svg><svg class="inside"><use href="#snailHappy"/></svg></span><span class="pill"><svg class="icon" aria-hidden="true"><use href="#iFinger"/></svg>指紋で開く</span></button>
+    <button class="quiet big" id="openPaper">復元キーで開く</button>
     <form id="paperOpenForm" hidden>
       <label>復元キー<input id="paperInput" class="pw" autocomplete="off" autocapitalize="characters" spellcheck="false" required></label>
       <button class="main big">開く</button>
@@ -165,34 +201,39 @@ dialog::backdrop { background:rgba(0,0,0,.5); }
 
   <!-- 一覧 -->
   <section id="sApp" hidden>
-    <div class="row between"><h1>パスかぎ帳</h1><button id="lockButton">ロックする</button></div>
-    <div class="talk"><button id="poke" aria-label="カギツムリに話しかける"><svg aria-hidden="true"><use href="#snailOut"/></svg></button><p class="bubble side" id="count" role="status" style="margin:0"></p></div>
+    <header class="side">
+      <h1>パスかぎ帳</h1>
+      <button id="lockButton"><svg class="icon" aria-hidden="true"><use href="#iLock"/></svg><span>ロックする</span></button>
+      <div class="talk"><button id="poke" aria-label="カギツムリに話しかける"><svg aria-hidden="true"><use href="#snailOut"/></svg></button><p class="say" id="count" role="status"></p></div>
+    </header>
+    <div class="body">
     <div class="row tools">
-      <input id="search" type="search" placeholder="サービス名やIDで検索" aria-label="検索" autocomplete="off">
-      <button class="main" id="addButton">追加</button>
+      <div class="find"><svg class="icon" aria-hidden="true"><use href="#iFind"/></svg><input id="search" type="search" placeholder="さがす" aria-label="サービス名やIDで検索" autocomplete="off"></div>
+      <button class="main" id="addButton" aria-label="追加"><svg class="icon" aria-hidden="true"><use href="#iPlus"/></svg><span>追加</span></button>
     </div>
     <div class="notice row between" id="backupNotice" hidden><span>バックアップしていない変更があります。</span><button id="backupNow">バックアップを保存</button></div>
     <div id="list"></div>
     <div class="sync"><p class="sub" id="syncText" role="status"></p><button id="syncOn">同期を始める</button><button id="syncNow">今すぐ同期</button><button class="quiet" id="syncOff">同期をやめる</button></div>
     <div class="notice" id="otherVault" style="margin-top:12px" hidden><p>ネットには、別の鍵で作った中身があります。2つを混ぜることはできないので、ネットのほうを使う場合、この端末の中身は消えます。残したいものがあれば、先に控えてください。</p><button id="useCloud">ネットの中身を使う</button></div>
-    <div class="row" style="margin-top:12px"><button id="backupButton">バックアップを保存</button><button id="fingerMore">この端末の指紋を登録</button></div>
+    <div class="row" style="margin-top:12px"><button id="backupButton">バックアップを保存</button><button id="fingerMore">この端末の指紋を登録</button><button id="reissueButton">復元キーを作り直す</button></div>
+    </div>
   </section>
 </main>
 
 <dialog id="editor" aria-labelledby="editorTitle">
   <form id="editForm">
-    <h2 id="editorTitle" style="margin-bottom:12px"></h2>
+    <h2 id="editorTitle"></h2>
     <label>サービス名<input id="fName" required autocomplete="off"></label>
     <label>ID・メールアドレス<input id="fUser" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-    <label style="margin-bottom:8px">パスワード<input id="fPass" class="pw" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-    <button type="button" id="generate" style="margin-bottom:16px">強いパスワードを作る</button>
-    <label>メモ<textarea id="fNote" rows="3" autocomplete="off"></textarea></label>
+    <label>パスワード<input id="fPass" class="pw" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+    <button type="button" id="generate">強いパスワードを作る</button>
+    <label>メモ<textarea id="fNote" rows="2" autocomplete="off"></textarea></label>
     <p class="error" id="editError" role="alert"></p>
-    <div class="row"><button class="main" id="saveButton">保存</button><button type="button" id="cancelEdit">キャンセル</button></div>
+    <div class="actions"><button class="main" id="saveButton">保存</button><button type="button" id="cancelEdit">やめる</button></div>
   </form>
 </dialog>
 <input type="file" id="file" accept=".json,application/json" hidden>
-<div id="toast" hidden><svg aria-hidden="true"><use href="#snailOut"/></svg><div class="bubble side" id="toastText" role="status"></div></div>
+<div id="toast" hidden><svg aria-hidden="true"><use href="#snailOut"/></svg><div id="toastText" role="status"></div></div>
 
 <script src="sync.js"></script>
 <script>
@@ -211,6 +252,7 @@ let vault = null;      // 暗号化された保存データ(中身は読めな�
 let entries = [];      // 開いている間だけ持つ、読める中身
 let pending = null;    // 読み込み中のバックアップ
 let draft = null;      // 登録途中の指紋の情報
+let reissue = null;    // 作り直している途中の復元キーの箱
 let paper = "";        // 画面に出している復元キー
 let editingId = null, lastActive = 0, clearAt = 0, toastTimer;
 
@@ -293,19 +335,21 @@ async function addFinger() {
 const store = v => localStorage.setItem(STORE, JSON.stringify(v));
 // 変更のたびに増える番号。暗号化している間に中身が変わったら、やり直すために使う
 let gen = 0;
+let rec = null;        // 作り直した復元キーの箱と、その時刻(作り直していなければ空)
 let gone = {};         // 削除した項目の番号と時刻(他の端末でも消すため)
-const readBody = bytes => { const b = JSON.parse(dec.decode(bytes)); return Array.isArray(b) ? { items: b, gone: {} } : b; };
-const writeBody = (items, gone) => enc.encode(JSON.stringify({ items, gone }));
+const readBody = bytes => { const b = JSON.parse(dec.decode(bytes)); return Array.isArray(b) ? { items: b, gone: {}, rec: null } : { ...b, rec: b.rec || null }; };
+const writeBody = b => enc.encode(JSON.stringify({ items: b.items, gone: b.gone, rec: b.rec }));
+const newerRec = (a, b) => !a ? b : !b ? a : b.at > a.at ? b : a;
 async function commit(change) {
   for (;;) {
     const k = key, g = gen;
     if (!k) throw new Stop("ロックされたため、保存しませんでした。");
-    const next = change(entries, gone), body = await seal(k, writeBody(next.items, next.gone));
+    const next = { rec, ...change(entries, gone) }, body = await seal(k, writeBody(next));
     if (key !== k) throw new Stop("ロックされたため、保存しませんでした。");
     if (gen !== g) continue;
-    const v = { ...vault, body };
+    const v = { ...vault, recovery: next.rec ? next.rec.box : vault.recovery, body };
     store(v); localStorage.setItem(DIRTY, "1"); markDirty();
-    vault = v; entries = next.items; gone = next.gone; greeting = "";
+    vault = v; entries = next.items; gone = next.gone; rec = next.rec; greeting = "";
     return void syncSoon();
   }
 }
@@ -316,7 +360,11 @@ function load() { const s = localStorage.getItem(STORE); if (!s) return null; co
 
 // ===== 画面の切り替え =====
 const SCREENS = ["sStart", "sFinger", "sPaper", "sLock", "sApp"];
-function screen(id) { SCREENS.forEach(s => $(s).hidden = s !== id); $("error").textContent = ""; lastActive = Date.now(); }
+function screen(id) { SCREENS.forEach(s => $(s).hidden = s !== id);
+  const closed = id === "sLock" || id === "sStart";
+  document.body.classList.toggle("closed", closed); document.body.classList.toggle("app", id === "sApp");
+  document.querySelector("meta[name=theme-color]").content = closed || !matchMedia("(prefers-color-scheme: dark)").matches && id === "sApp" && innerWidth >= 800 ? "#12805c" : getComputedStyle(document.body).getPropertyValue("--bg").trim();
+  $("error").textContent = ""; lastActive = Date.now(); }
 let busy = false;
 async function act(work) {
   if (busy) return;
@@ -330,7 +378,8 @@ function showLock(speech = "") {
   if (!pending) { try { has = !!(vault = load()); } catch (e) { message = explain(e); } }
   if (!has) return screen("sStart");
   screen("sLock");
-  $("lockTitle").textContent = cloudRev ? "同期した中身を開く" : pending ? "バックアップを読み込む" : "パスかぎ帳";
+  $("lockTitle").textContent = cloudRev ? "同期した中身を開く" : pending ? "バックアップを読み込む" : "パス\nかぎ帳";
+  $("lockTitle").classList.toggle("small", !!pending);
   $("lockText").textContent = pending
     ? (cloudRev ? "ネットから届いたよ。" : "バックアップを開いてください。") + (localStorage.getItem(STORE) ? "開けたら、この端末の今の内容は置き換わります。" : "同じGoogleアカウントの端末なら、指紋で開けることがあります。")
     : speech || line("locked");
@@ -341,7 +390,7 @@ function showLock(speech = "") {
   $("error").textContent = message;
 }
 function lock(message) {
-  key = rawKey = draft = editingId = null; entries = []; gone = {}; gen++; clearTimeout(syncTimer); $("otherVault").hidden = true; paper = "";
+  key = rawKey = draft = editingId = openId = null; entries = []; gone = {}; rec = reissue = null; gen++; clearTimeout(syncTimer); $("otherVault").hidden = true; paper = "";
   if ($("editor").open) $("editor").close();
   $("editForm").reset(); $("search").value = ""; $("list").replaceChildren();
   $("paperKey").textContent = ""; $("paperCheck").value = "";
@@ -363,18 +412,47 @@ $("fingerAdd").onclick = () => act(async () => {
   await addFinger();
   if (paper) {   // 初めてのとき:復元キーを控えるまでは保存しない
     rawKey = null;
-    $("paperKey").textContent = paper.match(/.{4}/g).join(" ");
-    screen("sPaper"); $("paperCheck").focus();
+    showPaper();
   } else { store(vault); localStorage.setItem(DIRTY, "1"); markDirty(); gen++; showApp(); toast("指紋を登録したよ。指、もらった!"); }
 });
 $("fingerSkip").onclick = () => { draft = null; showApp(); };
 $("paperForm").onsubmit = e => { e.preventDefault(); act(async () => {
   if (cleanPaper($("paperCheck").value) !== paper.slice(-4)) throw new Stop("最後の4文字が違います。紙に書いたものを確かめてください。");
+  if (reissue) {
+    const fresh = { at: Math.max(Date.now(), (rec ? rec.at : 0) + 1), box: reissue };
+    await commit((items, gone) => ({ items, gone, rec: fresh }));
+    closePaper(); showApp(); toast("復元キーを新しくしたよ。古い紙は捨ててね。");
+    return;
+  }
   store(vault); localStorage.removeItem(DIRTY); saveSync({ rev: 0, dirty: true });
   paper = ""; $("paperKey").textContent = ""; $("paperCheck").value = "";
   navigator.storage?.persist?.().catch(() => {});
   showApp();
 }); };
+
+// ===== 復元キーを作り直す(開いている本人が、もう一度指紋を確かめたときだけ) =====
+function showPaper() {
+  $("paperTitle").textContent = reissue ? "新しい復元キーを紙に書く" : "復元キーを紙に書く";
+  $("paperNote").hidden = $("paperCancel").hidden = !reissue;
+  $("paperKey").textContent = paper.match(/.{4}/g).join(" ");
+  screen("sPaper"); $("paperCheck").focus();
+}
+function closePaper() { paper = ""; reissue = null; $("paperKey").textContent = ""; $("paperCheck").value = ""; }
+$("paperCancel").onclick = () => { closePaper(); showApp(); };
+$("reissueButton").onclick = async () => {
+  const b = $("reissueButton"), k = key, v = vault;
+  b.disabled = true;
+  try {
+    const f = await askFinger(v.passkeys.map(p => p.id), raw(v.salt)), box = v.passkeys.find(p => p.id === f.id);
+    if (!box) throw new Stop("この指紋の鍵は登録されていません。");
+    const bytes = await unseal(f.key, box), code = makePaper();
+    const sealed = await seal(await paperToKey(code, raw(v.salt)), bytes);
+    bytes.fill(0);
+    if (!key || key !== k) return;      // 途中でロックされたら何もしない
+    paper = code; reissue = sealed; showPaper();
+  } catch (e) { if (key) toast(explain(e)); }
+  finally { b.disabled = false; }
+};
 
 // ===== 開く =====
 async function openWith(v, bytes) {
@@ -385,7 +463,7 @@ async function openWith(v, bytes) {
     if (cloudRev) saveSync({ rev: cloudRev, dirty: false }); else saveSync({ rev: 0, dirty: true, revive: true });
     pending = null; cloudRev = 0;
   }
-  key = k; vault = v; entries = body.items; gone = body.gone; gen++;
+  key = k; vault = v; entries = body.items; gone = body.gone; rec = body.rec; gen++;
 }
 $("openFinger").onclick = () => act(async () => {
   const v = pending || load();
@@ -413,7 +491,7 @@ $("fingerMore").onclick = () => { lock("指紋を登録するには、復元キ�
 
 // ===== 自動ロック(スマホで画面を閉じていた時間も数える) =====
 ["pointerdown", "keydown", "wheel", "touchmove"].forEach(n => document.addEventListener(n, () => { checkLock(); lastActive = Date.now(); }, { passive:true, capture:true }));
-function checkLock() { if (key && !paper && Date.now() - lastActive >= AUTO_LOCK_MINUTES * 60000) lock(line("timeout")); }
+function checkLock() { if (key && (!paper || reissue) && Date.now() - lastActive >= AUTO_LOCK_MINUTES * 60000) lock(line("timeout")); }
 function tick() {
   checkLock();
   if (clearAt && Date.now() >= clearAt && document.hasFocus()) { clearAt = 0; navigator.clipboard.writeText("").catch(() => {}); }
@@ -436,20 +514,31 @@ function render() {
 }
 // 名前から丸印の色を決める。同じ名前なら、いつも同じ色になる
 const flavor = name => [...name].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 9973, 7) % 5;
+let openId = null;     // 開いている行(1つだけ)
+function icon(name) { const NS = "http://www.w3.org/2000/svg", i = document.createElementNS(NS, "svg"), u = document.createElementNS(NS, "use"); i.setAttribute("class", "icon"); i.setAttribute("aria-hidden", "true"); u.setAttribute("href", "#" + name); i.append(u); return i; }
 function card(x) {
-  const box = el("article", "", "item"), head = el("div", "", "head"), who = el("div", "", "who"), acts = el("div", "", "acts");
-  const bun = el("div", [...x.name][0].toUpperCase(), "bun f" + flavor(x.name)); bun.setAttribute("aria-hidden", "true");
-  who.append(el("h2", x.name)); if (x.user) who.append(el("div", x.user, "user"));
-  head.append(bun, who, button("編集", () => openEditor(x), "quiet")); box.append(head);
-  if (x.pass) {
-    const v = el("div", x.pass, "value pw"); v.hidden = true;
-    const show = button("表示", () => { v.hidden = !v.hidden; show.textContent = v.hidden ? "表示" : "隠す"; }, "quiet");
-    acts.append(button("パスワードをコピー", () => copy(x.pass, "パスワード"), "main"));
-    if (x.user) acts.append(button("IDをコピー", () => copy(x.user, "ID")));
-    acts.append(show); box.append(v);
-  } else if (x.user) acts.append(button("IDをコピー", () => copy(x.user, "ID")));
-  if (acts.childElementCount) box.append(acts);
-  if (x.note) box.append(el("p", x.note, "note"));
+  const box = el("article", "", "item"), head = el("div", "", "head"), more = el("div", "", "more"), acts = el("div", "", "acts"), name = el("span", "", "name");
+  const bun = el("span", [...x.name][0].toUpperCase(), "bun f" + flavor(x.name)); bun.setAttribute("aria-hidden", "true");
+  name.append(el("b", x.name)); if (x.user) name.append(el("small", x.user));
+  const toggle = () => { openId = openId === x.id ? null : x.id; for (const c of $("list").children) c.refresh?.(); };
+  const who = button("", toggle, "who"), quick = button("", () => openId !== x.id && x.pass ? copy(x.pass, "パスワード") : toggle(), "quick");
+  who.append(bun, name); head.append(who, quick);
+  const value = el("div", x.pass, "value pw"), show = button("表示", () => { value.hidden = !value.hidden; show.textContent = value.hidden ? "表示" : "隠す"; });
+  if (x.pass) acts.append(button("パスワードをコピー", () => copy(x.pass, "パスワード"), "strong"));
+  if (x.user) acts.append(button("IDをコピー", () => copy(x.user, "ID")));
+  if (x.pass) acts.append(show);
+  acts.append(button("編集", () => openEditor(x)));
+  more.append(value, acts); if (x.note) more.append(el("p", x.note, "note"));
+  box.append(head, more);
+  // 行を開け閉めしたときの見た目。閉じたらパスワードも隠す
+  box.refresh = () => {
+    const open = openId === x.id;
+    box.classList.toggle("open", open); more.hidden = !open; who.setAttribute("aria-expanded", open);
+    if (!open) { value.hidden = true; show.textContent = "表示"; }
+    quick.replaceChildren(icon(open ? "iUp" : x.pass ? "iCopy" : "iDown"));
+    quick.setAttribute("aria-label", x.name + (open ? "を閉じる" : x.pass ? "のパスワードをコピー" : "を開く"));
+  };
+  value.hidden = true; box.refresh();
   return box;
 }
 $("search").oninput = render;
@@ -472,13 +561,13 @@ async function copy(text, label) {
 function toast(text) { $("toastText").textContent = text; $("toast").hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("toast").hidden = true, 3000); }
 
 // ===== 追加・編集・削除 =====
-const removeButton = button("削除", async () => {
+const removeButton = button("この項目を削除", async () => {
   const x = entries.find(e => e.id === editingId);
   if (!x || !confirm("「" + x.name + "」を削除します。元に戻せません。よろしいですか?")) return;
   try { await commit((items, gone) => ({ items: items.filter(e => e.id !== x.id), gone: { ...gone, [x.id]: Date.now() } })); $("editor").close(); render(); toast("削除したよ。はて、何のことやら。"); }
   catch { $("editError").textContent = "削除できませんでした。"; }
-}, "danger");
-$("cancelEdit").after(removeButton);
+}, "quiet danger erase");
+$("editForm").append(removeButton);
 function openEditor(x) {
   editingId = x ? x.id : null; removeButton.hidden = !x;
   $("editorTitle").textContent = x ? "編集" : "追加";
@@ -550,7 +639,7 @@ function merge(a, b, revive) {
   if (revive) for (const x of a.items) delete gone[x.id];
   for (const x of [...b.items, ...a.items]) { const y = items.get(x.id); if (!y || (x.at || 0) > (y.at || 0)) items.set(x.id, x); }
   for (const id of Object.keys(gone)) if (items.has(id)) { if ((items.get(id).at || 0) > gone[id]) delete gone[id]; else items.delete(id); }
-  return { items: [...items.values()], gone };
+  return { items: [...items.values()], gone, rec: newerRec(a.rec, b.rec) };
 }
 async function sync() {
   if (!user || !key || paper) return;
@@ -572,14 +661,14 @@ async function sync() {
       let theirs;
       try { theirs = readBody(await unseal(k, other.body)); }
       catch { $("otherVault").hidden = false; throw new Stop("ネットに別の中身があるので、同期を止めています。"); }
-      const mine = { items: entries, gone }, both = st.dirty ? merge(mine, theirs, st.revive) : theirs;
+      const mine = { items: entries, gone, rec }, both = st.dirty ? merge(mine, theirs, st.revive) : theirs;
       const known = new Set(vault.passkeys.map(p => p.id)), added = other.passkeys.filter(p => !known.has(p.id));
       const more = vault.passkeys.some(p => !other.passkeys.some(q => q.id === p.id));
-      const body = await seal(k, writeBody(both.items, both.gone));
+      const body = await seal(k, writeBody(both));
       if (!key || key !== k) return;
       if (gen !== g) continue;      // 途中で編集されたら、最初からやり直す
-      vault = { ...vault, passkeys: [...vault.passkeys, ...added], body };
-      store(vault); entries = both.items; gone = both.gone; gen++; greeting = "";
+      vault = { ...vault, recovery: both.rec ? both.rec.box : vault.recovery, passkeys: [...vault.passkeys, ...added], body };
+      store(vault); entries = both.items; gone = both.gone; rec = both.rec; gen++; greeting = "";
       saveSync({ rev: remote.rev, dirty: st.dirty || more });
       render();
       if (!st.dirty && !more) break;
