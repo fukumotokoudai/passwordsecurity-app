@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="no-referrer">
-<!-- このページから外部への通信を禁止する設定(同期を足すときに、必要な相手だけ許可します) -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<!-- 外部への通信は、同期に使うGoogleの窓口だけに絞る設定 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://apis.google.com; connect-src https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; frame-src https://passkagi.firebaseapp.com; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <meta name="theme-color" content="#146b52">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23eef2f0'/%3E%3Ccircle cx='32' cy='32' r='23' fill='%23146b52'/%3E%3Ccircle cx='32' cy='32' r='15' fill='%23a9d8c5'/%3E%3Cpath d='M32 24a5 5 0 0 1 3 9l2 8H27l2-8a5 5 0 0 1 3-9z' fill='%23124536'/%3E%3C/svg%3E">
 <title>パスかぎ帳</title>
@@ -65,6 +65,8 @@ button.quiet { background:none; border-color:transparent; padding-inline:10px; }
 .bubble.down { width:fit-content; margin:0 auto 18px; text-align:center; }
 .bubble.down::after { left:calc(50% - 7px); bottom:-7.5px; transform:rotate(45deg); }
 .bubble.side::after { left:-7.5px; top:calc(50% - 7px); transform:rotate(135deg); }
+.sync { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; margin-top:24px; padding:14px 18px; border:1px solid var(--line); border-radius:24px; }
+.sync p { margin:0; flex:1 1 180px; overflow-wrap:anywhere; }
 .talk { display:flex; align-items:center; gap:14px; margin-top:14px; }
 .talk svg { width:84px; height:63px; display:block; }
 #poke { flex:none; min-height:0; padding:0; border:0; background:none; border-radius:16px; }
@@ -123,6 +125,7 @@ dialog::backdrop { background:rgba(0,0,0,.5); }
     <div class="snail" aria-hidden="true"><svg><use href="#snailOut"/></svg></div>
     <p class="notice">今は試用版です。本物のパスワードは入れず、架空のデータで試してください。</p>
     <button class="main big" id="startNew">新しく始める</button>
+    <button class="big" id="startCloud">同期した中身を使う</button>
     <button class="big" id="startFile">バックアップから始める</button>
   </section>
 
@@ -170,7 +173,9 @@ dialog::backdrop { background:rgba(0,0,0,.5); }
     </div>
     <div class="notice row between" id="backupNotice" hidden><span>バックアップしていない変更があります。</span><button id="backupNow">バックアップを保存</button></div>
     <div id="list"></div>
-    <div class="row" style="margin-top:24px"><button id="backupButton">バックアップを保存</button><button id="fingerMore">この端末の指紋を登録</button></div>
+    <div class="sync"><p class="sub" id="syncText" role="status"></p><button id="syncOn">同期を始める</button><button id="syncNow">今すぐ同期</button><button class="quiet" id="syncOff">同期をやめる</button></div>
+    <div class="notice" id="otherVault" style="margin-top:12px" hidden><p>ネットには、別の鍵で作った中身があります。2つを混ぜることはできないので、ネットのほうを使う場合、この端末の中身は消えます。残したいものがあれば、先に控えてください。</p><button id="useCloud">ネットの中身を使う</button></div>
+    <div class="row" style="margin-top:12px"><button id="backupButton">バックアップを保存</button><button id="fingerMore">この端末の指紋を登録</button></div>
   </section>
 </main>
 
@@ -189,6 +194,7 @@ dialog::backdrop { background:rgba(0,0,0,.5); }
 <input type="file" id="file" accept=".json,application/json" hidden>
 <div id="toast" hidden><svg aria-hidden="true"><use href="#snailOut"/></svg><div class="bubble side" id="toastText" role="status"></div></div>
 
+<script src="sync.js"></script>
 <script>
 "use strict";
 // ===== 設定(ここの数字は変えられます) =====
@@ -241,6 +247,7 @@ async function derive(secret, salt, purpose) {
 class Stop extends Error {}
 function explain(e) {
   if (e instanceof Stop) return e.message;
+  if (e && typeof e.code === "string") return cloudError(e.code);
   if (e && e.name === "NotAllowedError") return "指紋の確認が中断されたか、時間切れです。もう一度お試しください。";
   if (e && e.name === "OperationError") return "開けませんでした。鍵が合っていません。";
   return "うまくいきませんでした。(" + (e && e.name || "不明") + ")";
@@ -284,12 +291,23 @@ async function addFinger() {
 
 // ===== 保存 =====
 const store = v => localStorage.setItem(STORE, JSON.stringify(v));
-async function commit(next) {
-  const k = key, body = await seal(k, enc.encode(JSON.stringify(next)));
-  if (!key || key !== k) throw new Stop("ロックされたため、保存しませんでした。");
-  const v = { ...vault, body };
-  store(v); localStorage.setItem(DIRTY, "1");
-  vault = v; entries = next; greeting = "";
+// 変更のたびに増える番号。暗号化している間に中身が変わったら、やり直すために使う
+let gen = 0;
+let gone = {};         // 削除した項目の番号と時刻(他の端末でも消すため)
+const readBody = bytes => { const b = JSON.parse(dec.decode(bytes)); return Array.isArray(b) ? { items: b, gone: {} } : b; };
+const writeBody = (items, gone) => enc.encode(JSON.stringify({ items, gone }));
+async function commit(change) {
+  for (;;) {
+    const k = key, g = gen;
+    if (!k) throw new Stop("ロックされたため、保存しませんでした。");
+    const next = change(entries, gone), body = await seal(k, writeBody(next.items, next.gone));
+    if (key !== k) throw new Stop("ロックされたため、保存しませんでした。");
+    if (gen !== g) continue;
+    const v = { ...vault, body };
+    store(v); localStorage.setItem(DIRTY, "1"); markDirty();
+    vault = v; entries = next.items; gone = next.gone; greeting = "";
+    return void syncSoon();
+  }
 }
 const isBox = b => !!b && typeof b.iv === "string" && typeof b.data === "string";
 const isVault = v => !!v && v.app === "password-app" && v.version === 1 && typeof v.salt === "string" && isBox(v.recovery) && isBox(v.body) &&
@@ -312,9 +330,9 @@ function showLock(speech = "") {
   if (!pending) { try { has = !!(vault = load()); } catch (e) { message = explain(e); } }
   if (!has) return screen("sStart");
   screen("sLock");
-  $("lockTitle").textContent = pending ? "バックアップを読み込む" : "パスかぎ帳";
+  $("lockTitle").textContent = cloudRev ? "同期した中身を開く" : pending ? "バックアップを読み込む" : "パスかぎ帳";
   $("lockText").textContent = pending
-    ? "バックアップを開いてください。" + (localStorage.getItem(STORE) ? "開けたら、この端末の今の内容はバックアップの内容に置き換わります。" : "同じGoogleアカウントの端末なら、指紋で開けることがあります。")
+    ? (cloudRev ? "ネットから届いたよ。" : "バックアップを開いてください。") + (localStorage.getItem(STORE) ? "開けたら、この端末の今の内容は置き換わります。" : "同じGoogleアカウントの端末なら、指紋で開けることがあります。")
     : speech || line("locked");
   $("openFinger").hidden = !(pending || vault)?.passkeys.length;
   $("openPaper").hidden = !(pending || vault);
@@ -323,13 +341,13 @@ function showLock(speech = "") {
   $("error").textContent = message;
 }
 function lock(message) {
-  key = rawKey = draft = editingId = null; entries = []; paper = "";
+  key = rawKey = draft = editingId = null; entries = []; gone = {}; gen++; clearTimeout(syncTimer); $("otherVault").hidden = true; paper = "";
   if ($("editor").open) $("editor").close();
   $("editForm").reset(); $("search").value = ""; $("list").replaceChildren();
   $("paperKey").textContent = ""; $("paperCheck").value = "";
   showLock(message);
 }
-function showApp() { rawKey = null; greeting = entries.length ? line("hello", entries.length) : ""; screen("sApp"); render(); }
+function showApp() { rawKey = null; greeting = entries.length ? line("hello", entries.length) : ""; screen("sApp"); render(); showSync(); syncSoon(0); }
 
 // ===== 新しく始める =====
 $("startNew").onclick = () => act(async () => {
@@ -347,12 +365,12 @@ $("fingerAdd").onclick = () => act(async () => {
     rawKey = null;
     $("paperKey").textContent = paper.match(/.{4}/g).join(" ");
     screen("sPaper"); $("paperCheck").focus();
-  } else { store(vault); localStorage.setItem(DIRTY, "1"); showApp(); toast("指紋を登録したよ。指、もらった!"); }
+  } else { store(vault); localStorage.setItem(DIRTY, "1"); markDirty(); gen++; showApp(); toast("指紋を登録したよ。指、もらった!"); }
 });
 $("fingerSkip").onclick = () => { draft = null; showApp(); };
 $("paperForm").onsubmit = e => { e.preventDefault(); act(async () => {
   if (cleanPaper($("paperCheck").value) !== paper.slice(-4)) throw new Stop("最後の4文字が違います。紙に書いたものを確かめてください。");
-  store(vault); localStorage.removeItem(DIRTY);
+  store(vault); localStorage.removeItem(DIRTY); saveSync({ rev: 0, dirty: true });
   paper = ""; $("paperKey").textContent = ""; $("paperCheck").value = "";
   navigator.storage?.persist?.().catch(() => {});
   showApp();
@@ -360,9 +378,14 @@ $("paperForm").onsubmit = e => { e.preventDefault(); act(async () => {
 
 // ===== 開く =====
 async function openWith(v, bytes) {
-  const k = await importKey(bytes), list = JSON.parse(dec.decode(await unseal(k, v.body)));
-  if (pending) { store(v); localStorage.removeItem(DIRTY); pending = null; }
-  key = k; vault = v; entries = list;
+  const k = await importKey(bytes), body = readBody(await unseal(k, v.body));
+  if (pending) {
+    store(v); localStorage.removeItem(DIRTY);
+    // ネットから来たものなら同じ版として扱い、ファイルから戻したものなら次の同期で送る
+    if (cloudRev) saveSync({ rev: cloudRev, dirty: false }); else saveSync({ rev: 0, dirty: true, revive: true });
+    pending = null; cloudRev = 0;
+  }
+  key = k; vault = v; entries = body.items; gone = body.gone; gen++;
 }
 $("openFinger").onclick = () => act(async () => {
   const v = pending || load();
@@ -390,7 +413,7 @@ $("fingerMore").onclick = () => { lock("指紋を登録するには、復元キ�
 
 // ===== 自動ロック(スマホで画面を閉じていた時間も数える) =====
 ["pointerdown", "keydown", "wheel", "touchmove"].forEach(n => document.addEventListener(n, () => { checkLock(); lastActive = Date.now(); }, { passive:true, capture:true }));
-function checkLock() { if (key && !$("sApp").hidden && Date.now() - lastActive >= AUTO_LOCK_MINUTES * 60000) lock(line("timeout")); }
+function checkLock() { if (key && !paper && Date.now() - lastActive >= AUTO_LOCK_MINUTES * 60000) lock(line("timeout")); }
 function tick() {
   checkLock();
   if (clearAt && Date.now() >= clearAt && document.hasFocus()) { clearAt = 0; navigator.clipboard.writeText("").catch(() => {}); }
@@ -404,7 +427,7 @@ addEventListener("storage", e => { if (e.key === STORE && key) lock("別のタ�
 function el(tag, text, cls) { const n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
 function button(text, action, cls) { const b = el("button", text, cls); b.type = "button"; b.onclick = action; return b; }
 function render() {
-  $("backupNotice").hidden = !localStorage.getItem(DIRTY); $("backupButton").hidden = !$("backupNotice").hidden;
+  $("backupNotice").hidden = !localStorage.getItem(DIRTY) || !!user; $("backupButton").hidden = !$("backupNotice").hidden;
   const q = $("search").value.normalize("NFKC").trim().toLowerCase();
   const shown = entries.filter(x => (x.name + "\n" + x.user + "\n" + x.note).normalize("NFKC").toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name, "ja"));
   $("count").textContent = !entries.length ? LINES.empty[0] : !shown.length ? LINES.none[0] : q ? LINES.found[0].replace("{n}", shown.length) : greeting || (greeting = line("hello", entries.length));
@@ -452,7 +475,7 @@ function toast(text) { $("toastText").textContent = text; $("toast").hidden = fa
 const removeButton = button("削除", async () => {
   const x = entries.find(e => e.id === editingId);
   if (!x || !confirm("「" + x.name + "」を削除します。元に戻せません。よろしいですか?")) return;
-  try { await commit(entries.filter(e => e.id !== x.id)); $("editor").close(); render(); toast("削除したよ。はて、何のことやら。"); }
+  try { await commit((items, gone) => ({ items: items.filter(e => e.id !== x.id), gone: { ...gone, [x.id]: Date.now() } })); $("editor").close(); render(); toast("削除したよ。はて、何のことやら。"); }
   catch { $("editError").textContent = "削除できませんでした。"; }
 }, "danger");
 $("cancelEdit").after(removeButton);
@@ -469,9 +492,9 @@ $("editForm").onsubmit = async e => {
   e.preventDefault();
   const name = $("fName").value.trim();
   if (!name) return void ($("editError").textContent = "サービス名を入力してください。");
-  const item = { id: editingId || crypto.randomUUID(), name, user: $("fUser").value.trim(), pass: $("fPass").value, note: $("fNote").value.trim() };
+  const item = { id: editingId || crypto.randomUUID(), name, user: $("fUser").value.trim(), pass: $("fPass").value, note: $("fNote").value.trim(), at: Date.now() };
   $("saveButton").disabled = true;
-  try { await commit(editingId ? entries.map(x => x.id === editingId ? item : x) : [...entries, item]); $("editor").close(); render(); toast("保存したよ。殻の奥に隠しちゃった。"); }
+  try { await commit((items, gone) => ({ items: items.some(x => x.id === item.id) ? items.map(x => x.id === item.id ? item : x) : [...items, item], gone })); $("editor").close(); render(); toast("保存したよ。殻の奥に隠しちゃった。"); }
   catch { $("editError").textContent = "保存できませんでした。もう一度お試しください。"; }
   finally { $("saveButton").disabled = false; }
 };
@@ -492,19 +515,126 @@ function backup() {
 }
 $("backupButton").onclick = $("backupNow").onclick = backup;
 $("startFile").onclick = $("lockFile").onclick = () => $("file").click();
-$("lockCancel").onclick = () => { pending = null; showLock(); };
+$("lockCancel").onclick = () => { pending = null; cloudRev = 0; showLock(); };
 $("file").onchange = async () => {
   const f = $("file").files[0]; $("file").value = "";
   if (!f) return;
-  try { const v = JSON.parse(await f.text()); if (!isVault(v)) throw 0; pending = v; showLock(); }
+  try { const v = JSON.parse(await f.text()); if (!isVault(v)) throw 0; pending = v; cloudRev = 0; showLock(); }
   catch { $("error").textContent = "このアプリのバックアップファイルではないようです。"; }
 };
+
+// ===== 同期(送るのは暗号化した文字列だけ) =====
+const SYNC = "password-app-sync", FLASH = "password-app-message";
+let user = null, cloudRev = 0, syncing = false, syncAgain = false, syncTimer, syncNote = "";
+// どの版まで同期したか。別のGoogleアカウントの記録は使わない
+function syncState() { let s = null; try { s = JSON.parse(localStorage.getItem(SYNC)); } catch {} return s && (!s.uid || s.uid === user?.uid) ? s : { rev: 0, dirty: true }; }
+function saveSync(s) { localStorage.setItem(SYNC, JSON.stringify({ ...s, uid: user?.uid || null })); }
+function markDirty() { saveSync({ ...syncState(), dirty: true }); }
+function cloudError(code) {
+  if (/popup-closed|cancelled-popup/.test(code)) return "ログインが途中で閉じられました。";
+  if (/popup-blocked/.test(code)) return "ログイン画面がブロックされました。アドレス欄の右の表示から、ポップアップを許可してください。";
+  if (/unauthorized-domain/.test(code)) return "Firebaseの「承認済みドメイン」に、このページのドメインが入っていません。";
+  if (/permission-denied/.test(code)) return "読み書きが許可されていません。Firestoreの「ルール」を確かめてください。";
+  if (/network|unavailable/.test(code)) return "ネットにつながりません。つながったら、また同期します。";
+  return "同期できませんでした。(" + code + ")";
+}
+function showSync(text) {
+  if (text !== undefined) syncNote = text;
+  $("syncOn").hidden = !!user || !window.Cloud; $("syncNow").hidden = $("syncOff").hidden = !user;
+  $("syncText").textContent = !window.Cloud ? "同期の部品(sync.js)が見つかりません。" : !user ? "同期はまだ始まっていません。" : (syncNote || "同期の準備をしています…") + " " + (user.email || "");
+}
+// 2つの端末の中身を合わせる。同じ項目は新しいほうを残し、あとから消されたものは消す
+function merge(a, b, revive) {
+  const items = new Map(), gone = { ...b.gone };
+  for (const [id, at] of Object.entries(a.gone)) gone[id] = Math.max(at, gone[id] || 0);
+  if (revive) for (const x of a.items) delete gone[x.id];
+  for (const x of [...b.items, ...a.items]) { const y = items.get(x.id); if (!y || (x.at || 0) > (y.at || 0)) items.set(x.id, x); }
+  for (const id of Object.keys(gone)) if (items.has(id)) { if ((items.get(id).at || 0) > gone[id]) delete gone[id]; else items.delete(id); }
+  return { items: [...items.values()], gone };
+}
+async function sync() {
+  if (!user || !key || paper) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; showSync("同期しています…");
+  try {
+    for (let i = 0; i < 6; i++) {
+      const k = key, g = gen, remote = await Cloud.read();
+      if (!key || key !== k) return;
+      const st = syncState();
+      if (!remote || remote.rev === st.rev) {
+        if (remote && !st.dirty) break;
+        const now = gen, ok = await Cloud.write(JSON.stringify(vault), remote ? remote.rev : 0);
+        if (ok) { saveSync({ rev: (remote ? remote.rev : 0) + 1, dirty: gen !== now }); if (gen === now) break; }
+        continue;
+      }
+      const other = JSON.parse(remote.vault);
+      if (!isVault(other)) throw new Stop("ネットの中身が壊れています。この端末の中身はそのままです。");
+      let theirs;
+      try { theirs = readBody(await unseal(k, other.body)); }
+      catch { $("otherVault").hidden = false; throw new Stop("ネットに別の中身があるので、同期を止めています。"); }
+      const mine = { items: entries, gone }, both = st.dirty ? merge(mine, theirs, st.revive) : theirs;
+      const known = new Set(vault.passkeys.map(p => p.id)), added = other.passkeys.filter(p => !known.has(p.id));
+      const more = vault.passkeys.some(p => !other.passkeys.some(q => q.id === p.id));
+      const body = await seal(k, writeBody(both.items, both.gone));
+      if (!key || key !== k) return;
+      if (gen !== g) continue;      // 途中で編集されたら、最初からやり直す
+      vault = { ...vault, passkeys: [...vault.passkeys, ...added], body };
+      store(vault); entries = both.items; gone = both.gone; gen++; greeting = "";
+      saveSync({ rev: remote.rev, dirty: st.dirty || more });
+      render();
+      if (!st.dirty && !more) break;
+    }
+    if (syncState().dirty) { syncAgain = true; throw new Stop("混み合っています。少し待って、もう一度同期します。"); }
+    $("otherVault").hidden = true;
+    showSync(new Date().toLocaleTimeString("ja-JP", { hour:"2-digit", minute:"2-digit" }) + " 同期済み。");
+  } catch (e) { showSync(explain(e)); }
+  finally { syncing = false; if (syncAgain) { syncAgain = false; syncSoon(3000); } }
+}
+function syncSoon(wait = 800) { clearTimeout(syncTimer); if (user) syncTimer = setTimeout(sync, wait); }
+addEventListener("online", () => syncSoon(0));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) syncSoon(0); });
+
+// ログインの間だけGoogleの部品が読み込まれるので、先に鍵を手放し、終わったらページごと読み込み直す
+async function signIn(wantCloud) {
+  if (key) lock("Googleのログイン画面を開くよ。");
+  let message = "";
+  try { await Cloud.signIn(); } catch (e) { message = explain(e); }
+  sessionStorage.setItem(FLASH, JSON.stringify({ message, wantCloud: wantCloud && !message }));
+  location.reload();
+}
+$("syncOn").onclick = () => signIn(false);
+$("startCloud").onclick = () => act(async () => { if (!window.Cloud) throw new Stop("同期の部品(sync.js)が見つかりません。"); user ? await openCloud() : await signIn(true); });
+$("syncNow").onclick = sync;
+$("syncOff").onclick = async () => {
+  if (!confirm("この端末の同期をやめます。この端末の中身も、ネットの中身も残ります。")) return;
+  try { await Cloud.signOut(); user = null; showSync(""); render(); } catch (e) { showSync(explain(e)); }
+};
+async function openCloud() {
+  const remote = await Cloud.read();
+  if (!remote) throw new Stop("ネットにはまだ何もありません。「新しく始める」か、先に使っている端末で同期を始めてください。");
+  const v = JSON.parse(remote.vault);
+  if (!isVault(v)) throw new Stop("ネットの中身が壊れています。");
+  if (key) lock();
+  pending = v; cloudRev = remote.rev; showLock();
+}
+$("useCloud").onclick = async () => {
+  if (!confirm("この端末にある" + entries.length + "件は消え、ネットの中身に置き換わります。よろしいですか?")) return;
+  try { await openCloud(); } catch (e) { showSync(explain(e)); }
+};
+async function startSync() {
+  if (!window.Cloud) return showSync();
+  try { user = await Cloud.ready; } catch {}
+  const flash = JSON.parse(sessionStorage.getItem(FLASH) || "null"); sessionStorage.removeItem(FLASH);
+  showSync(); if (key) { render(); syncSoon(0); }
+  if (flash?.message) $("error").textContent = flash.message;
+  else if (flash?.wantCloud && user) act(openCloud);
+}
 
 // ===== 起動 =====
 if (window.top !== window.self || !window.isSecureContext || !window.PublicKeyCredential) {
   screen("sStart"); $("startNew").disabled = $("startFile").disabled = true;
   $("error").textContent = "この開き方では使えません。GitHubに置いて、https:// で始まるアドレスをChromeで開いてください。";
-} else showLock();
+} else { showLock(); startSync(); }
 </script>
 </body>
 </html>
